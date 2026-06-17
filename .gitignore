@@ -1,0 +1,13 @@
+node_modules/
+.env
+
+mtk_api/mqtt/tls/
+mtk_broker/certs/
+mtk_broker/config/password.txt
+mtk_broker/config/acl.txt
+
+mtk_database/mongo-volume/
+mtk_database/redis-data/
+
+backups/
+logs/

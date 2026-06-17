@@ -1,0 +1,136 @@
+import { config as configenv } from "dotenv";
+import http from "http";
+import { isNil, isEmpty, toString } from "lodash-es";
+import passport from "passport";
+import app from "../app.js";
+import { normalizePort, onError, onListening } from "../utils/app.js";
+import { initializeRedis, redisClient } from "../services/redis.js";
+import {
+  initializeMQTT,
+  subscribeToTopics,
+  mqttClient,
+} from "../services/mqtt.js";
+import { initializeMongoose } from "../services/mongoose.js";
+import { initializeSocketIO, io } from "../services/socketio.js";
+import { handleMessage } from "../mqtt-handler/messageHandler.js";
+import logger from "../logger.js";
+import { startDmBufferFlushInterval } from "../mqtt-handler/dmBufferManager.js";
+import { startGatewayMonitor } from "../mqtt-handler/gatewayMonitor.js";
+import {
+  startDataBufferFlushInterval,
+  startKBufferFlushInterval
+} from "../mqtt-handler/dataBufferManager.js";
+
+configenv();
+
+const port = normalizePort(process.env.PORT || "3000");
+app.set("port", port);
+const server = http.createServer(app);
+
+async function startApp() {
+  await initializeRedis();
+  await initializeMQTT();
+  await initializeMongoose();
+  await subscribeToTopics();
+  initializeSocketIO(server);
+
+const dashboardNsp = io.of("/dashboard");
+
+dashboardNsp.on("connection", (socket) => {
+  logger.info("[DASHBOARD] Cliente conectado al tiempo real");
+
+  socket.on("disconnect", () => {
+    logger.info("[DASHBOARD] Cliente desconectado");
+  });
+});
+
+  startDataBufferFlushInterval();
+  startKBufferFlushInterval();
+  startDmBufferFlushInterval();
+
+ startGatewayMonitor();
+
+mqttClient.on("message", async (topic, payload) => {
+  try {
+    await handleMessage(topic, payload);
+
+    const parts = topic.split("/");
+
+    const customer = parts[0];
+    const gateway = parts[1];
+    const name = parts[2];
+    const source = parts[3];
+
+    // Solo enviar al dashboard los datos CAN en tiempo real /R
+    if (
+      source === "R" &&
+      name &&
+      /^CANFD[1-4]_/.test(name)
+    ) {
+      let parsedPayload = {};
+
+      try {
+        parsedPayload = JSON.parse(payload.toString());
+      } catch (error) {
+        logger.warn(`[DASHBOARD] Payload MQTT no es JSON válido: ${topic}`);
+      }
+
+      dashboardNsp.emit("can-realtime", {
+        topic,
+        customer,
+        gateway,
+        name,
+        source,
+        received_at: new Date().toISOString(),
+        ...parsedPayload,
+      });
+    }
+
+  } catch (err) {
+    logger.error("[MQTT] Error en handleMessage", err);
+  }
+});
+
+  io.use((socket, next) => {
+    if (isNil(socket.handshake) || isEmpty(socket.handshake)) {
+      socket.disconnect();
+      next(new Error("User not authenticated"));
+    } else {
+      let token = socket?.handshake?.auth?.token;
+      if (isNil(token)) token = socket.handshake.headers.authorization;
+      if (
+        token ===
+        "Unity Client eyJpZCI6MSwidXNlcm5hbWUiOiJtaW50cm9uaWNrIiwicGFzc3dvcmQiOiJNVF8yMDI1IiwiaWF0IjoxNzQ0NjY5NzU5fQ"
+      ) {
+        next();
+      } else {
+        passport.authenticate("bearer", function (err, user, info) {
+          if (!isNil(user) && user !== false) {
+            socket.data["user"] = user;
+            next();
+          } else if (!isNil(err) && err.message !== "404") {
+            next(err);
+          } else {
+            next(new Error("User not authenticated"));
+          }
+        })({
+          headers: {
+            authorization: isNil(token) ? undefined : token,
+          },
+        });
+      }
+    }
+  });
+  io.on("connection", async (socket) => {
+    socket.join(toString(socket.data.user.customerID.id));
+    socket.on("REQUEST", async (data) => {
+      const redisData = await redisClient.json.get(data.topic);
+      socket.compress(true).timeout(10).emit(data.topic, redisData);
+    });
+  });
+}
+server.listen(port, "0.0.0.0");
+server.on("error", onError);
+server.on("listening", onListening);
+
+startApp();

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard Datalogger</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <h1>Dashboard Datalogger</h1>
+
+<div class="filters">
+    <label>Gateway:</label>
+    <select id="gatewaySelect"></select>
+
+    <label>CAN:</label>
+    <select id="ifaceSelect">
+        <option value="ALL">Todos</option>
+        <option value="CANFD1">CANFD1</option>
+        <option value="CANFD2">CANFD2</option>
+        <option value="CANFD3">CANFD3</option>
+        <option value="CANFD4">CANFD4</option>
+    </select>
+
+    <label>PGN:</label>
+    <select id="pgnSelect">
+        <option value="ALL">Todos</option>
+    </select>
+
+    <label>Histórico:</label>
+    <select id="minutesSelect">
+        <option value="10">Últimos 10 minutos</option>
+        <option value="20">Últimos 20 minutos</option>
+        <option value="30" selected>Últimos 30 minutos</option>
+        <option value="60">Última hora</option>
+        <option value="1440">Últimas 24 horas</option>
+    </select>
+
+    <button onclick="loadDashboard()">Actualizar</button>
+    <button onclick="downloadHistoryExcel()">Descargar</button>
+</div>
+
+    <div class="cards">
+        <div class="card">
+            <h2>Tiempo real /R</h2>
+            <p id="realCount">Registros: 0</p>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Gateway</th>
+                            <th>Name</th>
+                            <th>IFACE</th>
+                            <th>PGN</th>
+                            <th>SA</th>
+                            <th>DLC</th>
+                            <th>LAST_DATA</th>
+                            <th>COUNT</th>
+                            <th>received_at</th>
+                        </tr>
+                    </thead>
+                    <tbody id="realTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Histórico /U</h2>
+            <p id="historyCount">Registros: 0</p>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Gateway</th>
+                            <th>Name</th>
+                            <th>IFACE</th>
+                            <th>PGN</th>
+                            <th>SA</th>
+                            <th>DLC</th>
+                            <th>LAST_DATA</th>
+                            <th>COUNT</th>
+                            <th>received_at</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="dashboard.js"></script>
+</body>
+</html>

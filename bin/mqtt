@@ -1,0 +1,84 @@
+/**
+ * uso node ./bin/mqtt [rm] filename=# topic=# save={true | false}
+ */
+
+require("dotenv").config();
+const { isNil, isEmpty, isArray } = require("lodash");
+const path = require("path");
+const fs = require("fs");
+const args = process.argv;
+
+let filename,
+  topic,
+  save = false,
+  rm = false;
+const fnRegex = new RegExp(/^filename=([\w.]+)$/g);
+const tpRegex = new RegExp(/^topic=([\w-\\/]+)$/g);
+const svRegex = new RegExp(/^save=(\w+)$/g);
+args.forEach((it) => {
+  if (it === "rm") {
+    rm = true;
+  }
+  const fnResult = fnRegex.exec(it);
+  if (!isNil(fnResult)) filename = fnResult[1];
+  const tpResult = tpRegex.exec(it);
+  if (!isNil(tpResult)) topic = tpResult[1];
+  const svResult = svRegex.exec(it);
+  if (!isNil(svResult)) save = svResult[1].toLowerCase() == "true";
+});
+if (isNil(filename)) filename = process.env.MQTT_TOPIC_LIST_FILENAME;
+if (isNil(filename)) {
+  throw new Error(
+    "Es necesario especificar el nombre del archivo de configuración de tópicos a través de la variable de entorno MQTT_TOPIC_LIST_FILENAME o con el parámetro 'filename'"
+  );
+}
+if (isNil(topic)) {
+  throw new Error(
+    "Es necesario especificar el tópico mqtt usando el parámetro 'topic'"
+  );
+}
+
+let fileContent = "";
+const filePath = path.join(process.cwd(), "mqtt", filename);
+
+try {
+  fileContent = fs.readFileSync(filePath);
+} catch {}
+
+let jsonContent;
+try {
+  jsonContent = isEmpty(fileContent)
+    ? {
+        topics: [],
+      }
+    : JSON.parse(fileContent);
+} catch (err) {
+  throw new Error("El contenido del archivo no es válido.");
+}
+
+if (!jsonContent.topics || !isArray(jsonContent.topics)) {
+  throw new Error("El contenido del archivo no es válido.");
+}
+if (rm) {
+  jsonContent.topics = jsonContent.topics.filter((it) => it.topic !== topic);
+} else {
+  let saved = false;
+  for (let item of jsonContent.topics) {
+    if (item.topic === topic) {
+      item.save = save;
+      saved = true;
+    }
+  }
+
+  if (!saved) {
+    jsonContent.topics.push({
+      topic,
+      save,
+    });
+  }
+}
+
+fs.writeFile(filePath, JSON.stringify(jsonContent), "utf-8", (err) => {
+  if (err) throw new Error("Ocurrió un error al acceder al archivo.");
+  else console.log("Tópico modificado.");
+});

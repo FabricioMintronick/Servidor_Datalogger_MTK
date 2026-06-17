@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background-color: #f9f9f9;
+        padding: 20px;
+      }
+      .error-card {
+        background-color: #fff;
+        border-left: 5px solid #e74c3c;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+      .error-title {
+        font-size: 18px;
+        font-weight: bold;
+        color: #e74c3c;
+      }
+      .error-details {
+        margin-top: 10px;
+        font-size: 14px;
+      }
+      .footer {
+        margin-top: 30px;
+        font-size: 12px;
+        color: #888;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="error-card">
+      <div class="error-title">⚠️ Alerta de error DM1 detectado</div>
+      <div class="error-details">
+        <p><strong>Vehículo:</strong> Sandvik EJC417</p>
+        <p><strong>Serie:</strong> A15-6HX</p>
+        <p><strong>ECU:</strong> Motor</p>
+        <p><strong>SPN:</strong> {{spn}}</p>
+        <p><strong>FMI:</strong> {{fmi}} - Coolant Level Sensor 1 Circuit - Voltage Above Normal or Shorted to High Source</p>
+        <p><strong>Prioridad:</strong> {{prioridad}}</p>
+        <p><strong>Hora:</strong> {{timestamp}}</p>
+      </div>
+    </div>
+
+    <div class="footer">
+      Este mensaje fue generado automáticamente por el sistema de monitoreo
+      J1939.
+    </div>
+    <footer style="margin-top: 20px; text-align: center">
+      <p>© 2025 Mi Empresa</p>
+      <img src="cid:logo_footer" alt="Logo Empresa" width="120" />
+    </footer>
+  </body>
+</html>

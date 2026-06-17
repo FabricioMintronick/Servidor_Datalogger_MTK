@@ -1,0 +1,55 @@
+import { readFile } from "fs/promises";
+import nodemailer from "nodemailer";
+import handlebars from "handlebars";
+import { mailSettings } from "../config/mail.js";
+
+const transporter = nodemailer.createTransport({
+  service: "Outlook365",
+  auth: {
+    type: "OAUTH2",
+    user: mailSettings.user,
+    clientId: mailSettings.clientId,
+    clientSecret: mailSettings.clientSecret,
+    refreshToken: mailSettings.refreshToken,
+    tenantId: mailSettings.tenantId,
+    accessUrl: `https://login.microsoftonline.com/${mailSettings.tenantId}/oauth2/v2.0/token`,
+  },
+});
+export async function enviarCorreo(destinatario, asunto, cuerpo) {
+  const info = await transporter.sendMail({
+    from: mailSettings.sender,
+    to: destinatario,
+    subject: asunto,
+    text: cuerpo,
+  });
+  console.log(info);
+  return info;
+}
+/**
+ * Enviar un correo con plantilla HTML y adjuntos (incluyendo imágenes embebidas)
+ *
+ * @param {string} destinatario - Correo de destino
+ * @param {string} asunto - Asunto del correo
+ * @param {string} plantillaPath - Ruta a la plantilla HTML
+ * @param {object} datos - Datos para renderizar en la plantilla
+ * @param {Array<import("nodemailer").SendMailOptions["attachments"]>} attachments - (Opcional) Lista de adjuntos o imágenes con cid
+ */
+export async function enviarCorreoTemplate(
+  destinatario,
+  asunto,
+  plantillaPath,
+  datos = {},
+  attachments = []
+) {
+  const source = await readFile(plantillaPath, "utf8");
+  const template = handlebars.compile(source);
+  const htmlFinal = template(datos);
+  const info = await transporter.sendMail({
+    from: mailSettings.sender,
+    to: destinatario,
+    subject: asunto,
+    html: htmlFinal,
+    attachments,
+  });
+  return info;
+}
